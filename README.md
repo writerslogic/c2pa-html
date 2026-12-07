@@ -1,12 +1,19 @@
-### c2pa-html
+<!-- repo-header:start -->
+<img src="https://github.com/writerslogic.png?size=160" alt="c2pa-html logo" width="120" align="left">
 
-C2PA manifest embedding, referencing, and hard binding for HTML documents.
+<h1>c2pa-html</h1>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/c2pa-html/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/c2pa-html/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/c2pa-html)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/c2pa-html) [![crates.io](https://img.shields.io/crates/v/c2pa-html.svg)](https://crates.io/crates/c2pa-html) [![License](https://img.shields.io/crates/l/c2pa-html.svg)](#license)
+<p><strong>C2PA manifest embedding, referencing, and hard binding for HTML documents</strong></p>
+
+<br clear="left">
+
+[![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/c2pa-html/ci.yml?style=flat-square&labelColor=20232a&branch=main&label=CI)](https://github.com/writerslogic/c2pa-html/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/c2pa-html?style=flat-square&labelColor=20232a&label=OpenSSF)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/c2pa-html) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/14411/badge)](https://www.bestpractices.dev/projects/14411) [![License](https://img.shields.io/github/license/writerslogic/c2pa-html?style=flat-square&labelColor=20232a&color=007ec6&label=license)](https://github.com/writerslogic/c2pa-html/blob/main/LICENSE-APACHE) [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-Contributor%20Covenant%202.1-6a4c93?style=flat-square&labelColor=20232a)](https://github.com/writerslogic/c2pa-html/blob/main/CODE_OF_CONDUCT.md) [![C2PA](https://img.shields.io/badge/standard-C2PA%20related-6a4c93?style=flat-square&labelColor=20232a)](https://c2pa.org/) [![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=flat-square&labelColor=20232a)](https://github.com/sponsors/dcondrey) <a href="https://crates.io/crates/c2pa-html"><img src="https://img.shields.io/crates/v/c2pa-html.svg?style=flat-square&labelColor=20232a&color=007ec6" alt="crates.io"></a> <a href="https://docs.rs/c2pa-html"><img src="https://img.shields.io/docsrs/c2pa-html?style=flat-square&labelColor=20232a&color=007ec6" alt="docs.rs"></a>
+[![C2PA 2.5 | Compliant](https://img.shields.io/badge/C2PA_2.5-Compliant-2ea44f?style=flat-square)](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html)
+<!-- repo-header:end -->
 
 ## Overview
 
-Implements the **Embedding Manifests into HTML** section of the [C2PA Technical Specification](https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html#_embedding_manifests_into_html): a C2PA Manifest Store carried inline as the Base64 content of a `<script type="application/c2pa">` element, or referenced externally by a `<link rel="c2pa-manifest">` element, both in the document `head`.
+Implements the **Embedding Manifests into HTML** section of the [C2PA Technical Specification 2.5](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#embedding_manifests_into_html): a C2PA Manifest Store carried inline as the Base64 content of a `<script type="application/c2pa">` element, or referenced externally by a `<link rel="c2pa-manifest">` element, both in the document `head`.
 
 ```html
 <head>
@@ -140,15 +147,15 @@ actually written:
 - an implied `head` (both tags omitted) is still searched
 
 A document shall carry at most one association. Two `script` elements, two
-`link` elements, or one of each are all rejected with the specified
-`manifest.html.multipleManifests` failure — the manifests were located, and the
-document is rejected for carrying too many.
+`link` elements, or one of each in the `head` mean, per C2PA 2.5, that the
+asset "shall be treated as if no manifests were located". The specification
+defines no status code for this (the 2.4 code `manifest.html.multipleManifests`
+was removed), so `Error::MultipleManifests` has `code() == None` and
+`is_no_manifest_located() == true`. `document::locate_all` still lists every
+matching element.
 
-Finding nothing carries no status code (it is simply an unsigned document), and
-neither does an element that matches but yields no Manifest Store — the
-specification names no code for that, and the fail-safe reading is that nothing
-was obtained. `Error::is_no_manifest_located()` draws the line a caller actually
-needs: "carries no provenance" versus "carried provenance that was rejected".
+Finding nothing, and an element that matches but yields no Manifest Store, are
+likewise `is_no_manifest_located()` with no status code.
 
 ## Bytes, not text
 

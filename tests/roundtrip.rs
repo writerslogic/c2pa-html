@@ -77,12 +77,12 @@ fn editing_the_document_breaks_the_binding() {
 }
 
 #[test]
-fn two_manifests_are_the_specified_failure() {
+fn two_manifests_mean_no_manifest_located() {
     let html = b"<head><script type=\"application/c2pa\">aGk=</script><link rel=\"c2pa-manifest\" href=\"m\"></head>";
     let err = document::extract(html).unwrap_err();
     assert_eq!(err, Error::MultipleManifests);
-    assert_eq!(err.code(), Some("manifest.html.multipleManifests"));
-    assert!(!err.is_no_manifest_located());
+    assert_eq!(err.code(), None);
+    assert!(err.is_no_manifest_located());
     assert_eq!(document::locate_all(html).len(), 2);
 }
 

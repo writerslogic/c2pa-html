@@ -7,20 +7,18 @@ use std::fmt;
 /// Errors from locating an HTML-embedded manifest or validating its hard
 /// binding.
 ///
-/// # Multiple manifests is a reportable failure
+/// # Location outcomes (C2PA 2.5)
 ///
-/// A document shall carry at most one C2PA Manifest Store association. The
-/// specification requires a validator that encounters more than one manifest
-/// element to report a `manifest.html.multipleManifests` failure, so
-/// [`Error::MultipleManifests`] carries that code and is *not* a
-/// "no manifests located" outcome — the manifests were located, and the
-/// document is rejected for carrying too many.
+/// A document shall carry at most one C2PA Manifest Store association. 2.5
+/// requires a validator that encounters more than one manifest element in the
+/// `head` to treat the asset "as if no manifests were located". It defines no
+/// status code for this, so [`Error::MultipleManifests`] carries none and
+/// satisfies [`Error::is_no_manifest_located`], like [`Error::NotFound`].
 ///
-/// The other two location outcomes carry no status code. Finding nothing is
-/// simply an unsigned document, and the specification names no code for an
-/// element that matches but yields no Manifest Store. Only [`Error::code`]
-/// speaks for the specification; [`Error::is_no_manifest_located`] draws the
-/// line a caller surfacing provenance state to a user actually needs.
+/// The specification also names no code for an element that matches but yields
+/// no Manifest Store. [`Error::code`] reports only registered codes;
+/// [`Error::is_no_manifest_located`] is what a caller surfacing provenance state
+/// to a user needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     /// The `head` carries no `script` with `type="application/c2pa"` and no
@@ -30,8 +28,9 @@ pub enum Error {
     /// More than one C2PA manifest element was found.
     ///
     /// Covers all three prohibited shapes: two `script` elements, two `link`
-    /// elements, and a `script` alongside a `link`. Reported as
-    /// `manifest.html.multipleManifests`.
+    /// elements, and a `script` alongside a `link`. 2.5 treats the asset as if
+    /// no manifests were located and defines no status code (the 2.4 code
+    /// `manifest.html.multipleManifests` was removed).
     MultipleManifests,
     /// Exactly one manifest element was found but it could not yield a Manifest
     /// Store: a `script` whose content is not valid Base64, or a `link` with no
@@ -60,10 +59,10 @@ impl Error {
     /// when the condition carries no status code.
     pub fn code(&self) -> Option<&'static str> {
         Some(match self {
-            Self::MultipleManifests => "manifest.html.multipleManifests",
-            // Finding nothing is not a failure, and the specification names no
-            // code for an element that matches but yields no Manifest Store.
-            Self::NotFound | Self::MalformedElement(_) => return None,
+            // Finding nothing is not a failure; 2.5 treats multiple elements as
+            // no manifests located, and names no code for an element that
+            // matches but yields no Manifest Store.
+            Self::NotFound | Self::MultipleManifests | Self::MalformedElement(_) => return None,
             // An embed-time input error, not a validation outcome.
             Self::NoHead => return None,
             Self::MalformedExclusion => "assertion.dataHash.malformed",
@@ -72,14 +71,14 @@ impl Error {
         })
     }
 
-    /// Whether this error means the document carries no provenance at all, as
-    /// opposed to provenance that was found and rejected.
-    ///
-    /// Note that [`Error::MultipleManifests`] is *not* one of these: the
-    /// manifests were located, and the document is rejected for carrying more
-    /// than one.
+    /// Whether the document must be treated as if no manifests were located:
+    /// no manifest element, more than one (C2PA 2.5), or one that yields no
+    /// Manifest Store.
     pub fn is_no_manifest_located(&self) -> bool {
-        matches!(self, Self::NotFound | Self::MalformedElement(_))
+        matches!(
+            self,
+            Self::NotFound | Self::MultipleManifests | Self::MalformedElement(_)
+        )
     }
 }
 
@@ -141,14 +140,11 @@ mod tests {
     }
 
     #[test]
-    fn multiple_manifests_is_a_reportable_failure() {
-        // The specification requires the code, so a validator must be able to
-        // report it. It is a rejection, not an absence of provenance.
-        assert_eq!(
-            Error::MultipleManifests.code(),
-            Some("manifest.html.multipleManifests")
-        );
-        assert!(!Error::MultipleManifests.is_no_manifest_located());
+    fn multiple_manifests_means_no_manifest_located_without_a_code() {
+        // 2.5 removed manifest.html.multipleManifests: the asset is treated as
+        // if no manifests were located.
+        assert_eq!(Error::MultipleManifests.code(), None);
+        assert!(Error::MultipleManifests.is_no_manifest_located());
     }
 
     #[test]
@@ -158,8 +154,7 @@ mod tests {
                 assert!(
                     matches!(
                         code,
-                        "manifest.html.multipleManifests"
-                            | "assertion.dataHash.malformed"
+                        "assertion.dataHash.malformed"
                             | "assertion.dataHash.mismatch"
                             | "algorithm.unsupported"
                     ),
